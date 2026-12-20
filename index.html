@@ -41,7 +41,7 @@ body.amame{background:linear-gradient(135deg,#f9a8d4,#a78bfa)}
 <div id="lobby" class="screen">
 <div class="mark">ひま</div>
 <div class="lead">名前なしで、ランダムにマッチした<br>誰かと1対1で話せる場所</div>
-<div class="rooms"><button type="button" class="roomBtn" data-room="amame">甘め<small>規制強め・穏やかに雑談</small></button><button type="button" class="roomBtn" data-room="nigame">苦め<small>規制ゆるめ・話題は自由寄り</small></button></div><div id="roomDesc"></div><input id="nick" placeholder="ニックネーム（任意）" maxlength="12" style="padding:12px;border-radius:999px;border:0;text-align:center"><input id="age" placeholder="年齢・年代（任意）" maxlength="6" style="padding:12px;border-radius:999px;border:0;text-align:center"><button id="matchBtn">マッチを探す</button>
+<div class="rooms"><button type="button" class="roomBtn" data-room="amame">甘め<small>穏やかに雑談</small></button><button type="button" class="roomBtn" data-room="nigame">苦め<small>ゆるめ・本音で話せる</small></button></div><div id="roomDesc"></div><input id="nick" placeholder="ニックネーム（任意）" maxlength="12" style="padding:12px;border-radius:999px;border:0;text-align:center"><input id="age" placeholder="年齢・年代（任意）" maxlength="6" style="padding:12px;border-radius:999px;border:0;text-align:center"><button id="matchBtn">マッチを探す</button>
 <button class="sub" id="settingsBtn">設定</button><button class="sub" id="termsBtn">利用規約</button><button class="sub" id="themeBtn">テーマ切替</button><button class="sub" id="shareBtn">Xで共有</button><button class="sub" id="soundBtn">通知音ON</button><button class="sub" id="homeBtn">ホーム画面に追加</button>
 <div class="rules">個人情報や連絡先は送らないでください。<br>相手が嫌がることはしないでください。<br>合わない相手とは「次の人へ」で離れられます。</div>
 </div>
@@ -75,8 +75,8 @@ let blocked=[];try{blocked=JSON.parse(localStorage.getItem('chat_blocked')||'[]'
 let roomId=null,partnerId=null,pollTimer=null,loadTimer=null,waitStart=0,partnerLeft=false;
 let selectedRoom=localStorage.getItem('chat_room')==='nigame'?'nigame':'amame';
 const ROOMS={
- amame:{label:'甘め',desc:'甘め：規制強め。穏やかに雑談したい人向け。きつい言葉・下ネタ・連絡先交換は送れません。甘め同士でだけマッチします。'},
- nigame:{label:'苦め',desc:'苦め：規制ゆるめ。話題は自由寄りで、きつめの言葉もOK。ただし出会い目的・個人情報交換・迷惑行為は禁止。苦め同士でだけマッチします。'}
+ amame:{label:'甘め',desc:'甘め：穏やかに雑談したい人向け。きつい言葉や下ネタ、連絡先の交換は送れないようにしています。甘め同士でだけマッチします。'},
+ nigame:{label:'苦め',desc:'苦め：ゆるめのルールで、話題は自由寄り。ちょっと本音で話したい人向けです。相手を傷つけることや個人情報の交換はなしで、苦め同士でだけマッチします。'}
 };
 const queueId=()=>myId+'::'+selectedRoom;
 const baseId=id=>String(id||'').split('::')[0];
@@ -92,7 +92,7 @@ setRoom(selectedRoom);
 updateOnline();setInterval(updateOnline,5000);
 $('greetOn').checked=localStorage.getItem('chat_greet_on')==='1';
 $('greetText').value=localStorage.getItem('chat_greet_text')||'こんにちは';
-$('themeBtn').onclick=()=>{document.body.style.background=document.body.style.background?'':'#111827';};$('homeBtn').onclick=()=>alert('ブラウザの共有ボタンから「ホーム画面に追加」を選んでね');$('soundBtn').onclick=e=>{e.target.textContent=e.target.textContent.includes('ON')?'通知音OFF':'通知音ON';};$('shareBtn').onclick=()=>window.open('https://x.com/intent/post?text='+encodeURIComponent('ひまちゃ 近日公開 https://ryuuto581.github.io/Anonymous-chat/'));$('termsBtn').onclick=()=>alert('ひまちゃ利用規約\n甘め：規制強め。きつい言葉・下ネタ・連絡先交換は禁止。\n苦め：規制ゆるめ。話題は自由寄り。\nどちらも出会い目的・個人情報交換・迷惑行為は禁止です。');$('settingsBtn').onclick=()=>show('settings');
+$('themeBtn').onclick=()=>{document.body.style.background=document.body.style.background?'':'#111827';};$('homeBtn').onclick=()=>alert('ブラウザの共有ボタンから「ホーム画面に追加」を選んでね');$('soundBtn').onclick=e=>{e.target.textContent=e.target.textContent.includes('ON')?'通知音OFF':'通知音ON';};$('shareBtn').onclick=()=>window.open('https://x.com/intent/post?text='+encodeURIComponent('ひまちゃ 近日公開 https://ryuuto581.github.io/Anonymous-chat/'));$('termsBtn').onclick=()=>alert('ひまちゃ利用規約\n甘め：穏やかに雑談したい人向け。きつい言葉や下ネタ、連絡先の交換は送れません。\n苦め：ゆるめのルールで話題は自由寄り。本音で話したい人向けです。\nどちらも相手を傷つけることや個人情報の交換はなしでお願いします。');$('settingsBtn').onclick=()=>show('settings');
 $('settingsSave').onclick=()=>{localStorage.setItem('chat_greet_on',$('greetOn').checked?'1':'0');localStorage.setItem('chat_greet_text',$('greetText').value.trim()||'こんにちは');show('lobby');};
 const PERSONAL_NG=/(https?:\/\/|www\.|LINE|ラインのID|電話番号|住所を|[\w.+-]+@[\w-]+\.[\w.]+|0\d{1,4}-\d{1,4}-\d{3,4})/i;
 const AMAME_NG=/(死ね|殺す|クソ|うざい|キモい|エロ|セックス|下ネタ|バカ|アホ)/;
