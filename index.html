@@ -42,6 +42,13 @@ body.amame{background:linear-gradient(135deg,#f9a8d4,#a78bfa)}
 #stampPicker{display:flex;gap:8px;padding:8px;flex-wrap:wrap}
 #stampPicker button{font-size:26px;padding:8px 14px;background:rgba(255,255,255,.2)}
 #stampPicker button small{display:block;font-size:11px;font-weight:normal;margin-top:2px}
+#chat{position:relative}
+#leftOverlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(15,10,30,.5);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:6;padding:24px}
+.leftPanel{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.45);border-radius:24px;padding:32px 26px;width:min(92vw,360px);text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.leftIcon{width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,.25);display:grid;place-items:center;font-size:34px}
+.leftTitle{font-size:22px;font-weight:bold}
+.leftText{font-size:14px;line-height:1.7;opacity:.92}
+.leftPanel button{width:100%}
 </style></head><body>
 <header><h1>ひまちゃ</h1><span>HIMACHA</span></header>
 <div id="lobby" class="screen">
@@ -77,6 +84,13 @@ body.amame{background:linear-gradient(135deg,#f9a8d4,#a78bfa)}
 <button type="button" class="stampPick" data-stamp="😲|びっくり">😲<small>びっくり</small></button>
 <button type="button" class="stampPick" data-stamp="😴|ねむい">😴<small>ねむい</small></button>
 </div><div id="typing" style="padding:4px 16px;color:#e0e7ff;font-size:12px"></div><form id="f"><input type="text" id="body" placeholder="メッセージを入力" maxlength="200" autocomplete="off"><button id="sendBtn">送信</button></form>
+<div id="leftOverlay" class="hidden"><div class="leftPanel">
+<div class="leftIcon">👋</div>
+<div class="leftTitle">相手が退出しました</div>
+<div class="leftText">お話しありがとうございました。<br>次の人を探しますか？</div>
+<button type="button" id="leftNextBtn">次の人を探す</button>
+<button type="button" class="sub" id="leftLobbyBtn">ロビーに戻る</button>
+</div></div>
 </div>
 <div id="online">待機中：--人</div>
 <script>
@@ -159,7 +173,7 @@ async function startMatch(){
 $('matchBtn').onclick=startMatch;
 $('cancelBtn').onclick=async()=>{stopTimers();await fetch(SB_URL+'/rest/v1/chat_queue?user_id=in.('+[myId,myId+'::amame',myId+'::nigame'].map(encodeURIComponent).join(',')+')',{method:'DELETE',headers:H}).catch(()=>{});show('lobby');};
 async function startChat(){
- partnerLeft=false;show('chat');$('stampPicker').classList.add('hidden');$('body').disabled=false;$('sendBtn').disabled=false;$('body').placeholder='メッセージを入力';
+ partnerLeft=false;show('chat');$('stampPicker').classList.add('hidden');$('leftOverlay').classList.add('hidden');$('body').disabled=false;$('sendBtn').disabled=false;$('body').placeholder='メッセージを入力';
  $('log').innerHTML='<div class="sys">'+ROOMS[selectedRoom].label+'でマッチしました。話しかけてみよう</div>';
  if(localStorage.getItem('chat_greet_on')==='1')await postMessage(localStorage.getItem('chat_greet_text')||'こんにちは');
  load();clearInterval(loadTimer);loadTimer=setInterval(load,3000);
@@ -179,13 +193,15 @@ async function load(){
    }
    return '<div class="msg'+mine+'">'+esc(m.body)+'</div>';
   }).join(''):'<div class="sys">'+ROOMS[selectedRoom].label+'でマッチしました。話しかけてみよう</div>';
-  if(data.some(m=>m.name==='__system__')&&!partnerLeft){partnerLeft=true;$('body').disabled=true;$('sendBtn').disabled=true;$('body').placeholder='相手が退出しました。「次の人へ」を押してください';}
+  if(data.some(m=>m.name==='__system__')&&!partnerLeft){partnerLeft=true;$('body').disabled=true;$('sendBtn').disabled=true;$('body').placeholder='相手が退出しました';$('stampPicker').classList.add('hidden');$('leftOverlay').classList.remove('hidden');}
   if(nearBottom)log.scrollTop=log.scrollHeight;
  }catch(e){}
 }
 async function leaveRoom(){if(roomId&&!partnerLeft)await postMessage('相手が退出しました','__system__').catch(()=>{});stopTimers();roomId=null;partnerId=null;}
-$('leaveBtn').onclick=async()=>{await leaveRoom();show('lobby');};
-$('nextBtn').onclick=async()=>{await leaveRoom();startMatch();};
+$('leaveBtn').onclick=async()=>{await leaveRoom();$('leftOverlay').classList.add('hidden');show('lobby');};
+$('nextBtn').onclick=async()=>{await leaveRoom();$('leftOverlay').classList.add('hidden');startMatch();};
+$('leftLobbyBtn').onclick=()=>$('leaveBtn').click();
+$('leftNextBtn').onclick=()=>$('nextBtn').click();
 $('blockBtn').onclick=async()=>{if(partnerId&&!blocked.includes(partnerId)){blocked.push(partnerId);localStorage.setItem('chat_blocked',JSON.stringify(blocked));}await leaveRoom();startMatch();};
 $('body').oninput=()=>{$('typing').textContent=$('body').value?'入力中…':'';};
 $('f').onsubmit=async e=>{e.preventDefault();const body=$('body').value.trim();if(!body||partnerLeft)return;if(await postMessage(body)){$('body').value='';$('typing').textContent='';load();}};
