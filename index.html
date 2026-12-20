@@ -36,6 +36,12 @@ input[type=text]{flex:1;min-width:0;padding:12px 16px;border-radius:999px;border
 #roomDesc{font-size:13px;line-height:1.7;max-width:360px;background:rgba(255,255,255,.16);border-radius:12px;padding:10px 14px}
 body.nigame{background:linear-gradient(135deg,#292524,#0c0a09)}
 body.amame{background:linear-gradient(135deg,#f9a8d4,#a78bfa)}
+.msg.stamp{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;text-align:center;padding:4px 10px}
+.msg.stamp .stampEmoji{font-size:58px;line-height:1.15;display:block}
+.msg.stamp .stampLabel{font-size:12px;opacity:.9}
+#stampPicker{display:flex;gap:8px;padding:8px;flex-wrap:wrap}
+#stampPicker button{font-size:26px;padding:8px 14px;background:rgba(255,255,255,.2)}
+#stampPicker button small{display:block;font-size:11px;font-weight:normal;margin-top:2px}
 </style></head><body>
 <header><h1>ひまちゃ</h1><span>HIMACHA</span></header>
 <div id="lobby" class="screen">
@@ -63,7 +69,14 @@ body.amame{background:linear-gradient(135deg,#f9a8d4,#a78bfa)}
 <button class="sub" id="leaveBtn">退室</button> <button class="sub" id="reportBtn">通報</button> <button class="sub" id="friendBtn">フレンド申請</button> <button class="sub" id="stampBtn">スタンプ</button> <button class="sub" id="imgBtn">画像</button>
 </div>
 <div id="log"></div>
-<button type="button" class="sub" id="topicBtn" style="margin:8px">お題カード</button><div id="chips" style="display:flex;gap:8px;padding:8px"><button type="button" class="sub chip">こんばんは！</button><button type="button" class="sub chip">はじめまして</button></div><div id="typing" style="padding:4px 16px;color:#e0e7ff;font-size:12px"></div><form id="f"><input type="text" id="body" placeholder="メッセージを入力" maxlength="200" autocomplete="off"><button id="sendBtn">送信</button></form>
+<button type="button" class="sub" id="topicBtn" style="margin:8px">お題カード</button><div id="chips" style="display:flex;gap:8px;padding:8px"><button type="button" class="sub chip">こんばんは！</button><button type="button" class="sub chip">はじめまして</button></div><div id="stampPicker" class="hidden">
+<button type="button" class="stampPick" data-stamp="👍|いいね">👍<small>いいね</small></button>
+<button type="button" class="stampPick" data-stamp="😂|笑">😂<small>笑</small></button>
+<button type="button" class="stampPick" data-stamp="🙏|ありがとう">🙏<small>ありがとう</small></button>
+<button type="button" class="stampPick" data-stamp="🎉|すごい">🎉<small>すごい</small></button>
+<button type="button" class="stampPick" data-stamp="😲|びっくり">😲<small>びっくり</small></button>
+<button type="button" class="stampPick" data-stamp="😴|ねむい">😴<small>ねむい</small></button>
+</div><div id="typing" style="padding:4px 16px;color:#e0e7ff;font-size:12px"></div><form id="f"><input type="text" id="body" placeholder="メッセージを入力" maxlength="200" autocomplete="off"><button id="sendBtn">送信</button></form>
 </div>
 <div id="online">待機中：--人</div>
 <script>
@@ -146,7 +159,7 @@ async function startMatch(){
 $('matchBtn').onclick=startMatch;
 $('cancelBtn').onclick=async()=>{stopTimers();await fetch(SB_URL+'/rest/v1/chat_queue?user_id=in.('+[myId,myId+'::amame',myId+'::nigame'].map(encodeURIComponent).join(',')+')',{method:'DELETE',headers:H}).catch(()=>{});show('lobby');};
 async function startChat(){
- partnerLeft=false;show('chat');$('body').disabled=false;$('sendBtn').disabled=false;$('body').placeholder='メッセージを入力';
+ partnerLeft=false;show('chat');$('stampPicker').classList.add('hidden');$('body').disabled=false;$('sendBtn').disabled=false;$('body').placeholder='メッセージを入力';
  $('log').innerHTML='<div class="sys">'+ROOMS[selectedRoom].label+'でマッチしました。話しかけてみよう</div>';
  if(localStorage.getItem('chat_greet_on')==='1')await postMessage(localStorage.getItem('chat_greet_text')||'こんにちは');
  load();clearInterval(loadTimer);loadTimer=setInterval(load,3000);
@@ -157,7 +170,15 @@ async function load(){
   const r=await fetch(SB_URL+'/rest/v1/chat_messages?select=name,body&room_id=eq.'+roomId+'&order=created_at.asc&limit=100',{headers:H});
   const data=await r.json();if(!Array.isArray(data))return;
   const log=$('log');const nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<80;
-  log.innerHTML=data.length?data.map(m=>m.name==='__system__'?'<div class="sys">'+esc(m.body)+'</div>':'<div class="msg '+(m.name===myId?'me':'')+'">'+esc(m.body)+'</div>').join(''):'<div class="sys">'+ROOMS[selectedRoom].label+'でマッチしました。話しかけてみよう</div>';
+  log.innerHTML=data.length?data.map(m=>{
+   if(m.name==='__system__')return '<div class="sys">'+esc(m.body)+'</div>';
+   const mine=m.name===myId?' me':'';
+   if(m.body.startsWith('__stamp__')||m.body==='スタンプ：いいね'){
+    const parts=(m.body==='スタンプ：いいね'?'👍|いいね':m.body.slice(9)).split('|');
+    return '<div class="msg stamp'+mine+'"><span class="stampEmoji">'+esc(parts[0]||'👍')+'</span><span class="stampLabel">'+esc(parts[1]||'')+'</span></div>';
+   }
+   return '<div class="msg'+mine+'">'+esc(m.body)+'</div>';
+  }).join(''):'<div class="sys">'+ROOMS[selectedRoom].label+'でマッチしました。話しかけてみよう</div>';
   if(data.some(m=>m.name==='__system__')&&!partnerLeft){partnerLeft=true;$('body').disabled=true;$('sendBtn').disabled=true;$('body').placeholder='相手が退出しました。「次の人へ」を押してください';}
   if(nearBottom)log.scrollTop=log.scrollHeight;
  }catch(e){}
@@ -176,6 +197,7 @@ const TOPICS={
 $('topicBtn').onclick=async()=>{if(partnerLeft)return;const list=TOPICS[selectedRoom];const t=list[Math.floor(Math.random()*list.length)];if(await postMessage('お題（'+ROOMS[selectedRoom].label+'）：'+t))load();};
 $('reportBtn').onclick=()=>alert('通報を受け付けました。運営が確認します');
 $('friendBtn').onclick=()=>alert('フレンド申請は準備中です');
-$('stampBtn').onclick=async()=>{if(!partnerLeft&&await postMessage('スタンプ：いいね'))load();};
+$('stampBtn').onclick=()=>$('stampPicker').classList.toggle('hidden');
+document.querySelectorAll('.stampPick').forEach(b=>b.onclick=async()=>{if(partnerLeft)return;$('stampPicker').classList.add('hidden');if(await postMessage('__stamp__'+b.dataset.stamp))load();});
 $('imgBtn').onclick=()=>alert('会話がもう少し進むと画像を送れるようになります');
 </script></body></html>
