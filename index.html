@@ -33,7 +33,7 @@ input{flex:1;padding:12px;border-radius:999px;border:0}
 </div>
 
 <div id="chat" class="screen hidden" style="justify-content:flex-start;padding:0">
-  <div id="log"></div>
+  <div style="padding:8px"><button class="sub" id="leaveBtn">退室</button></div><div id="log"></div>
   <form id="f"><input id="body" placeholder="メッセージを入力" maxlength="200" autocomplete="off"><button>送信</button></form>
 </div>
 
@@ -89,7 +89,7 @@ async function load(){
  log.innerHTML=data.map(m=>`<div class="msg ${m.name===myId?'me':''}">${esc(m.body)}</div>`).join('')||'<div style="color:#94a3b8;text-align:center">マッチしました。話しかけてみよう</div>';
  log.scrollTop=log.scrollHeight;
 }
-document.getElementById('f').onsubmit=async e=>{
+document.getElementById('leaveBtn').onclick=()=>{roomId=null;show('lobby');};document.getElementById('f').onsubmit=async e=>{
  e.preventDefault();const body=document.getElementById('body').value.trim();if(!body)return;
  document.getElementById('body').value='';
  await fetch(SB_URL+'/rest/v1/chat_messages',{method:'POST',headers:H,body:JSON.stringify({name:myId,body,room_id:roomId})});
