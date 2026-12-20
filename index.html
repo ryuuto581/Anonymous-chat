@@ -43,6 +43,10 @@ body.amame{background:linear-gradient(135deg,#f9a8d4,#a78bfa)}
 #stampPicker button{font-size:26px;padding:8px 14px;background:rgba(255,255,255,.2)}
 #stampPicker button small{display:block;font-size:11px;font-weight:normal;margin-top:2px}
 #chat{position:relative}
+#blockListItems{display:flex;flex-direction:column;gap:10px;width:100%}
+.blockItem{display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(255,255,255,.14);border-radius:12px;padding:12px 14px;text-align:left}
+.blockItem small{display:block;opacity:.8;margin-top:2px}
+.blockItem button{flex:none;font-size:13px;padding:9px 16px}
 #leftOverlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(15,10,30,.5);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:6;padding:24px}
 .leftPanel{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.45);border-radius:24px;padding:32px 26px;width:min(92vw,360px);text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center;box-shadow:0 18px 50px rgba(0,0,0,.35)}
 .leftIcon{width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,.25);display:grid;place-items:center;font-size:34px}
@@ -55,7 +59,7 @@ body.amame{background:linear-gradient(135deg,#f9a8d4,#a78bfa)}
 <div class="mark">ひま</div>
 <div class="lead">名前なしで、ランダムにマッチした<br>誰かと1対1で話せる場所</div>
 <div class="rooms"><button type="button" class="roomBtn" data-room="amame">甘め<small>穏やかに雑談</small></button><button type="button" class="roomBtn" data-room="nigame">苦め<small>ゆるめ・本音で話せる</small></button></div><div id="roomDesc"></div><input id="nick" placeholder="ニックネーム（任意）" maxlength="12" style="padding:12px;border-radius:999px;border:0;text-align:center"><input id="age" placeholder="年齢・年代（任意）" maxlength="6" style="padding:12px;border-radius:999px;border:0;text-align:center"><button id="matchBtn">マッチを探す</button>
-<button class="sub" id="settingsBtn">設定</button><button class="sub" id="termsBtn">利用規約</button><button class="sub" id="themeBtn">テーマ切替</button><button class="sub" id="shareBtn">Xで共有</button><button class="sub" id="soundBtn">通知音ON</button><button class="sub" id="homeBtn">ホーム画面に追加</button>
+<button class="sub" id="settingsBtn">設定</button><button class="sub" id="blockListBtn">ブロックリスト</button><button class="sub" id="termsBtn">利用規約</button><button class="sub" id="themeBtn">テーマ切替</button><button class="sub" id="shareBtn">Xで共有</button><button class="sub" id="soundBtn">通知音ON</button><button class="sub" id="homeBtn">ホーム画面に追加</button>
 <div class="rules">個人情報や連絡先は送らないでください。<br>相手が嫌がることはしないでください。<br>合わない相手とは「次の人へ」で離れられます。</div>
 </div>
 <div id="settings" class="screen hidden"><div class="panel">
@@ -63,6 +67,12 @@ body.amame{background:linear-gradient(135deg,#f9a8d4,#a78bfa)}
 <label><input type="checkbox" id="greetOn"> マッチしたら最初のあいさつを自動で送る</label>
 <label>あいさつ文<input type="text" id="greetText" maxlength="60" placeholder="こんにちは"></label>
 <div class="row"><button class="sub" id="settingsSave">保存して戻る</button></div>
+</div></div>
+<div id="blocklist" class="screen hidden"><div class="panel">
+<strong>ブロックリスト</strong>
+<div style="font-size:13px;line-height:1.7;opacity:.9">ブロックした相手とはマッチしません。解除すると、またマッチする可能性があります。</div>
+<div id="blockListItems"></div>
+<div class="row"><button class="sub danger" id="unblockAllBtn">全部解除</button><button class="sub" id="blockListBack">戻る</button></div>
 </div></div>
 <div id="waiting" class="screen hidden">
 <div class="spin"></div><div id="waitTitle">マッチを探しています…</div>
@@ -99,6 +109,9 @@ const SB_KEY='sb_publishable_oP6-u9nRNSaORhtZMms5gg_9dApc2RE';
 const myId=localStorage.getItem('chat_id')||Math.random().toString(36).slice(2);
 localStorage.setItem('chat_id',myId);
 let blocked=[];try{blocked=JSON.parse(localStorage.getItem('chat_blocked')||'[]')}catch(e){}
+blocked=(Array.isArray(blocked)?blocked:[]).map(x=>typeof x==='string'?{id:x,at:null}:x).filter(x=>x&&x.id);
+const blockedIds=()=>blocked.map(x=>x.id);
+const saveBlocked=()=>localStorage.setItem('chat_blocked',JSON.stringify(blocked));
 let roomId=null,partnerId=null,pollTimer=null,loadTimer=null,waitStart=0,partnerLeft=false;
 let selectedRoom=localStorage.getItem('chat_room')==='nigame'?'nigame':'amame';
 const ROOMS={
@@ -111,7 +124,7 @@ const ignoredRooms=new Set();
 const H={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'};
 const $=id=>document.getElementById(id);
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function show(id){['lobby','settings','waiting','chat'].forEach(x=>$(x).classList.toggle('hidden',x!==id));$('online').style.display=id==='chat'?'none':'block';}
+function show(id){['lobby','settings','blocklist','waiting','chat'].forEach(x=>$(x).classList.toggle('hidden',x!==id));$('online').style.display=id==='chat'?'none':'block';}
 async function updateOnline(){try{const r=await fetch(SB_URL+'/rest/v1/chat_queue?select=user_id',{headers:H});const d=await r.json();if(Array.isArray(d)){const a=d.filter(x=>String(x.user_id).endsWith('::amame')).length;const n=d.filter(x=>String(x.user_id).endsWith('::nigame')).length;$('online').textContent='待機中 甘め：'+a+'人 / 苦め：'+n+'人';}}catch(e){}}
 function setRoom(room){selectedRoom=room;localStorage.setItem('chat_room',room);document.body.style.background='';document.body.classList.toggle('amame',room==='amame');document.body.classList.toggle('nigame',room==='nigame');document.querySelectorAll('.roomBtn').forEach(b=>{b.classList.toggle('sel-amame',b.dataset.room==='amame'&&room==='amame');b.classList.toggle('sel-nigame',b.dataset.room==='nigame'&&room==='nigame');});$('roomDesc').textContent=ROOMS[room].desc;$('matchBtn').textContent=ROOMS[room].label+'でマッチを探す';}
 document.querySelectorAll('.roomBtn').forEach(b=>b.onclick=()=>setRoom(b.dataset.room));
@@ -143,7 +156,7 @@ async function startMatch(){
  try{
   const r=await fetch(SB_URL+'/rest/v1/chat_queue?select=*&order=created_at.asc&limit=20',{headers:H});
   const q=await r.json();
-  const cand=Array.isArray(q)?q.find(x=>String(x.user_id).endsWith('::'+selectedRoom)&&baseId(x.user_id)!==myId&&!blocked.includes(baseId(x.user_id))):null;
+  const cand=Array.isArray(q)?q.find(x=>String(x.user_id).endsWith('::'+selectedRoom)&&baseId(x.user_id)!==myId&&!blockedIds().includes(baseId(x.user_id))):null;
   if(cand){
    partnerId=baseId(cand.user_id);
    await fetch(SB_URL+'/rest/v1/chat_queue?user_id=eq.'+encodeURIComponent(cand.user_id),{method:'DELETE',headers:H});
@@ -164,7 +177,7 @@ async function startMatch(){
     const otherRaw=room.user_a===queueId()?room.user_b:room.user_a;
     if(!String(otherRaw).endsWith('::'+selectedRoom)){ignoredRooms.add(room.id);continue;}
     const other=baseId(otherRaw);
-    if(blocked.includes(other)){ignoredRooms.add(room.id);continue;}
+    if(blockedIds().includes(other)){ignoredRooms.add(room.id);continue;}
     roomId=room.id;partnerId=other;clearInterval(pollTimer);startChat();return;
    }
   }catch(e){}
@@ -202,7 +215,7 @@ $('leaveBtn').onclick=async()=>{await leaveRoom();$('leftOverlay').classList.add
 $('nextBtn').onclick=async()=>{await leaveRoom();$('leftOverlay').classList.add('hidden');startMatch();};
 $('leftLobbyBtn').onclick=()=>$('leaveBtn').click();
 $('leftNextBtn').onclick=()=>$('nextBtn').click();
-$('blockBtn').onclick=async()=>{if(partnerId&&!blocked.includes(partnerId)){blocked.push(partnerId);localStorage.setItem('chat_blocked',JSON.stringify(blocked));}await leaveRoom();startMatch();};
+$('blockBtn').onclick=async()=>{if(partnerId&&!blockedIds().includes(partnerId)){blocked.push({id:partnerId,at:new Date().toISOString()});saveBlocked();}await leaveRoom();startMatch();};
 $('body').oninput=()=>{$('typing').textContent=$('body').value?'入力中…':'';};
 $('f').onsubmit=async e=>{e.preventDefault();const body=$('body').value.trim();if(!body||partnerLeft)return;if(await postMessage(body)){$('body').value='';$('typing').textContent='';load();}};
 document.querySelectorAll('.chip').forEach(c=>c.onclick=async()=>{if(!partnerLeft&&await postMessage(c.textContent.trim()))load();});
@@ -216,4 +229,19 @@ $('friendBtn').onclick=()=>alert('フレンド申請は準備中です');
 $('stampBtn').onclick=()=>$('stampPicker').classList.toggle('hidden');
 document.querySelectorAll('.stampPick').forEach(b=>b.onclick=async()=>{if(partnerLeft)return;$('stampPicker').classList.add('hidden');if(await postMessage('__stamp__'+b.dataset.stamp))load();});
 $('imgBtn').onclick=()=>alert('会話がもう少し進むと画像を送れるようになります');
+function renderBlockList(){
+ const box=$('blockListItems');
+ $('blockListBtn').textContent='ブロックリスト'+(blocked.length?'（'+blocked.length+'人）':'');
+ if(!blocked.length){box.innerHTML='<div style="text-align:center;opacity:.85;padding:12px">ブロックした人はいません</div>';$('unblockAllBtn').disabled=true;return;}
+ $('unblockAllBtn').disabled=false;
+ box.innerHTML=blocked.map((b,i)=>{
+  const when=b.at?new Date(b.at).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  return '<div class="blockItem"><div>ユーザー '+esc(String(b.id).slice(0,4))+'…'+(when?'<small>'+esc(when)+'にブロック</small>':'')+'</div><button type="button" class="sub unblockBtn" data-i="'+i+'">解除</button></div>';
+ }).join('');
+ box.querySelectorAll('.unblockBtn').forEach(btn=>btn.onclick=()=>{blocked.splice(Number(btn.dataset.i),1);saveBlocked();renderBlockList();});
+}
+$('blockListBtn').onclick=()=>{renderBlockList();show('blocklist');};
+$('blockListBack').onclick=()=>show('lobby');
+$('unblockAllBtn').onclick=()=>{if(!blocked.length)return;if(confirm('ブロックを全部解除しますか？')){blocked=[];saveBlocked();renderBlockList();}};
+renderBlockList();
 </script></body></html>
