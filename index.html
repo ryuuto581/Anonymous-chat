@@ -1,98 +1,135 @@
 <!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>匿名チャット</title>
-<style>body{margin:0;background:#0f172a;color:#fff;font-family:sans-serif;height:100vh;display:flex;flex-direction:column}
-header{padding:16px;background:#1e293b;display:flex;justify-content:space-between;align-items:center}
-h1{margin:0;font-size:20px}
-#online{position:fixed;right:16px;bottom:16px;background:#1e293b;padding:8px 14px;border-radius:999px;font-size:13px;z-index:5}
-.screen{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
-button{padding:16px 32px;border-radius:999px;border:0;background:#2563eb;color:#fff;font-size:18px;font-weight:bold;cursor:pointer}
-button.sub{background:#334155;font-size:14px;padding:12px 24px}
-#log{flex:1;overflow-y:auto;padding:16px;width:100%;box-sizing:border-box}
-.msg{margin:8px 0;background:#1e293b;border-radius:12px;padding:10px 14px;max-width:80%}
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#fff;font-family:sans-serif;height:100dvh;display:flex;flex-direction:column}
+header{padding:14px 16px;background:#1e293b;display:flex;justify-content:space-between;align-items:center}
+h1{margin:0;font-size:19px}header span{font-size:11px;color:#94a3b8;letter-spacing:.18em}
+#online{position:fixed;right:16px;bottom:16px;background:#1e293b;border:1px solid #334155;padding:8px 14px;border-radius:999px;font-size:13px;z-index:5}
+.screen{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;min-height:0}
+.mark{width:72px;height:72px;border:2px solid #2563eb;border-radius:50%;display:grid;place-items:center;font-weight:bold;color:#93c5fd}
+.lead{line-height:1.7}.rules{color:#94a3b8;font-size:13px;line-height:1.8;max-width:340px}
+button{padding:15px 30px;border-radius:999px;border:0;background:#2563eb;color:#fff;font-size:17px;font-weight:bold;cursor:pointer}
+button.sub{background:#334155;font-size:14px;padding:11px 20px}button.danger{background:#7f1d1d}
+button:disabled{opacity:.45}
+#chat{justify-content:flex-start;padding:0;align-items:stretch;text-align:left}
+.chatbar{display:flex;gap:8px;justify-content:flex-end;padding:10px 12px;background:#111c30;flex-wrap:wrap}
+.chatbar button{font-size:13px;padding:9px 16px}
+#log{flex:1;overflow-y:auto;padding:16px;width:100%}
+.msg{margin:8px 0;background:#1e293b;border-radius:12px;padding:10px 14px;max-width:80%;width:fit-content;overflow-wrap:anywhere}
 .msg.me{margin-left:auto;background:#2563eb}
-form{display:flex;gap:8px;padding:12px;background:#1e293b;width:100%;box-sizing:border-box}
-input{flex:1;padding:12px;border-radius:999px;border:0}
-.spin{width:80px;height:80px;border:8px solid #334155;border-top-color:#2563eb;border-radius:50%;animation:s 1s linear infinite}
+.sys{text-align:center;color:#94a3b8;font-size:13px;margin:16px 0}
+form{display:flex;gap:8px;padding:12px;background:#1e293b;width:100%}
+form button{padding:12px 20px;font-size:15px}
+input[type=text]{flex:1;min-width:0;padding:12px 16px;border-radius:999px;border:0;font-size:16px}
+.spin{width:76px;height:76px;border:8px solid #334155;border-top-color:#2563eb;border-radius:50%;animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(360deg)}}
-.hidden{display:none!important}</style></head>
-<body>
-<header><h1>匿名チャット</h1></header>
-
+.hidden{display:none!important}
+.panel{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:20px;width:min(92vw,380px);text-align:left;display:flex;flex-direction:column;gap:14px}
+.panel label{font-size:14px;line-height:1.6}.panel input[type=text]{width:100%;margin-top:6px}
+.row{display:flex;gap:10px;justify-content:center}
+</style></head><body>
+<header><h1>匿名チャット</h1><span>ANONYMOUS CHAT</span></header>
 <div id="lobby" class="screen">
-  <div style="font-size:48px">💬</div>
-  <div>名前なしで、誰かと話せる場所</div>
-  <button id="matchBtn">マッチを探す</button>
-  <button class="sub" id="settingsBtn">設定</button>
+<div class="mark">匿名</div>
+<div class="lead">名前なしで、ランダムにマッチした<br>誰かと1対1で話せる場所</div>
+<button id="matchBtn">マッチを探す</button>
+<button class="sub" id="settingsBtn">設定</button>
+<div class="rules">個人情報や連絡先は送らないでください。<br>相手が嫌がることはしないでください。<br>合わない相手とは「次の人へ」で離れられます。</div>
 </div>
-
+<div id="settings" class="screen hidden"><div class="panel">
+<strong>設定</strong>
+<label><input type="checkbox" id="greetOn"> マッチしたら最初のあいさつを自動で送る</label>
+<label>あいさつ文<input type="text" id="greetText" maxlength="60" placeholder="こんにちは"></label>
+<div class="row"><button class="sub" id="settingsSave">保存して戻る</button></div>
+</div></div>
 <div id="waiting" class="screen hidden">
-  <div class="spin"></div>
-  <div>マッチを探しています…</div>
-  <div id="eta" style="color:#94a3b8">マッチ予測時間：約30秒</div>
-  <button class="sub" id="cancelBtn">キャンセル</button>
+<div class="spin"></div><div>マッチを探しています…</div>
+<div id="eta" style="color:#94a3b8">マッチ予測時間：約30秒</div>
+<button class="sub" id="cancelBtn">キャンセル</button>
 </div>
-
-<div id="chat" class="screen hidden" style="justify-content:flex-start;padding:0">
-  <div style="padding:8px"><button class="sub" id="leaveBtn">退室</button></div><div id="log"></div>
-  <form id="f"><input id="body" placeholder="メッセージを入力" maxlength="200" autocomplete="off"><button>送信</button></form>
+<div id="chat" class="screen hidden">
+<div class="chatbar">
+<button class="sub" id="nextBtn">次の人へ</button>
+<button class="sub danger" id="blockBtn">ブロック</button>
+<button class="sub" id="leaveBtn">退室</button>
 </div>
-
-<div id="online">同接：--人</div>
-
+<div id="log"></div>
+<form id="f"><input type="text" id="body" placeholder="メッセージを入力" maxlength="200" autocomplete="off"><button id="sendBtn">送信</button></form>
+</div>
+<div id="online">待機中：--人</div>
 <script>
 const SB_URL='https://mbeixibsorpgujehjgpq.supabase.co';
 const SB_KEY='sb_publishable_oP6-u9nRNSaORhtZMms5gg_9dApc2RE';
 const myId=localStorage.getItem('chat_id')||Math.random().toString(36).slice(2);
 localStorage.setItem('chat_id',myId);
-let roomId=null,pollTimer=null,waitStart=0;
+let blocked=[];try{blocked=JSON.parse(localStorage.getItem('chat_blocked')||'[]')}catch(e){}
+let roomId=null,partnerId=null,pollTimer=null,loadTimer=null,waitStart=0,partnerLeft=false;
+const ignoredRooms=new Set();
 const H={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'};
-function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function show(id){['lobby','waiting','chat'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));
- document.getElementById('online').style.display=id==='chat'?'none':'block';}
-async function updateOnline(){
- try{const r=await fetch(SB_URL+'/rest/v1/chat_queue?select=id',{headers:H});const d=await r.json();
- document.getElementById('online').textContent='同接：'+(d.length+1)+'人';}catch(e){}
-}
+const $=id=>document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function show(id){['lobby','settings','waiting','chat'].forEach(x=>$(x).classList.toggle('hidden',x!==id));$('online').style.display=id==='chat'?'none':'block';}
+async function updateOnline(){try{const r=await fetch(SB_URL+'/rest/v1/chat_queue?select=id',{headers:H});const d=await r.json();if(Array.isArray(d))$('online').textContent='待機中：'+d.length+'人';}catch(e){}}
 updateOnline();setInterval(updateOnline,5000);
-document.getElementById('settingsBtn').onclick=()=>alert('設定はまだないよ');
-document.getElementById('matchBtn').onclick=async()=>{
- show('waiting');waitStart=Date.now();
- // waiting partner?
- const r=await fetch(SB_URL+'/rest/v1/chat_queue?select=*&order=created_at.asc&limit=1',{headers:H});
- const q=await r.json();
- if(q.length&&q[0].user_id!==myId){
-   const partner=q[0].user_id;
-   await fetch(SB_URL+'/rest/v1/chat_queue?user_id=eq.'+partner,{method:'DELETE',headers:H});
-   const rr=await fetch(SB_URL+'/rest/v1/chat_rooms',{method:'POST',headers:{...H,Prefer:'return=representation'},body:JSON.stringify({user_a:myId,user_b:partner})});
-   const room=await rr.json();roomId=room[0].id;startChat();
- }else{
-   await fetch(SB_URL+'/rest/v1/chat_queue',{method:'POST',headers:H,body:JSON.stringify({user_id:myId})});
-   pollTimer=setInterval(async()=>{
-     const sec=Math.round((Date.now()-waitStart)/1000);
-     document.getElementById('eta').textContent='マッチ予測時間：約'+Math.max(5,30-sec)+'秒（待機'+sec+'秒）';
-     const rr=await fetch(SB_URL+'/rest/v1/chat_rooms?select=*&or=(user_a.eq.'+myId+',user_b.eq.'+myId+')&order=created_at.desc&limit=1',{headers:H});
-     const rooms=await rr.json();
-     if(rooms.length){roomId=rooms[0].id;clearInterval(pollTimer);startChat();}
-   },2000);
- }
-};
-document.getElementById('cancelBtn').onclick=async()=>{
- clearInterval(pollTimer);
- await fetch(SB_URL+'/rest/v1/chat_queue?user_id=eq.'+myId,{method:'DELETE',headers:H});
- show('lobby');
-};
-function startChat(){show('chat');load();setInterval(load,3000);}
+$('greetOn').checked=localStorage.getItem('chat_greet_on')==='1';
+$('greetText').value=localStorage.getItem('chat_greet_text')||'こんにちは';
+$('settingsBtn').onclick=()=>show('settings');
+$('settingsSave').onclick=()=>{localStorage.setItem('chat_greet_on',$('greetOn').checked?'1':'0');localStorage.setItem('chat_greet_text',$('greetText').value.trim()||'こんにちは');show('lobby');};
+async function postMessage(body,name){if(!roomId)return;await fetch(SB_URL+'/rest/v1/chat_messages',{method:'POST',headers:H,body:JSON.stringify({name:name||myId,body,room_id:roomId})});}
+function stopTimers(){clearInterval(pollTimer);clearInterval(loadTimer);pollTimer=loadTimer=null;}
+async function startMatch(){
+ stopTimers();roomId=null;partnerId=null;partnerLeft=false;show('waiting');waitStart=Date.now();
+ $('eta').textContent='マッチ予測時間：約30秒';
+ try{
+  const r=await fetch(SB_URL+'/rest/v1/chat_queue?select=*&order=created_at.asc&limit=20',{headers:H});
+  const q=await r.json();
+  const cand=Array.isArray(q)?q.find(x=>x.user_id!==myId&&!blocked.includes(x.user_id)):null;
+  if(cand){
+   partnerId=cand.user_id;
+   await fetch(SB_URL+'/rest/v1/chat_queue?user_id=eq.'+encodeURIComponent(partnerId),{method:'DELETE',headers:H});
+   const rr=await fetch(SB_URL+'/rest/v1/chat_rooms',{method:'POST',headers:{...H,Prefer:'return=representation'},body:JSON.stringify({user_a:myId,user_b:partnerId})});
+   const room=await rr.json();roomId=room[0].id;startChat();return;
+  }
+ }catch(e){}
+ await fetch(SB_URL+'/rest/v1/chat_queue',{method:'POST',headers:H,body:JSON.stringify({user_id:myId})}).catch(()=>{});
+ const since=new Date(waitStart-5000).toISOString();
+ pollTimer=setInterval(async()=>{
+  const sec=Math.round((Date.now()-waitStart)/1000);
+  $('eta').textContent='マッチ予測時間：約'+Math.max(5,30-sec)+'秒（待機'+sec+'秒）';
+  try{
+   const rr=await fetch(SB_URL+'/rest/v1/chat_rooms?select=*&or=(user_a.eq.'+myId+',user_b.eq.'+myId+')&created_at=gte.'+encodeURIComponent(since)+'&order=created_at.desc&limit=5',{headers:H});
+   const rooms=await rr.json();if(!Array.isArray(rooms))return;
+   for(const room of rooms){
+    if(ignoredRooms.has(room.id))continue;
+    const other=room.user_a===myId?room.user_b:room.user_a;
+    if(blocked.includes(other)){ignoredRooms.add(room.id);continue;}
+    roomId=room.id;partnerId=other;clearInterval(pollTimer);startChat();return;
+   }
+  }catch(e){}
+ },2000);
+}
+$('matchBtn').onclick=startMatch;
+$('cancelBtn').onclick=async()=>{stopTimers();await fetch(SB_URL+'/rest/v1/chat_queue?user_id=eq.'+encodeURIComponent(myId),{method:'DELETE',headers:H}).catch(()=>{});show('lobby');};
+async function startChat(){
+ partnerLeft=false;show('chat');$('body').disabled=false;$('sendBtn').disabled=false;$('body').placeholder='メッセージを入力';
+ $('log').innerHTML='<div class="sys">マッチしました。話しかけてみよう</div>';
+ if(localStorage.getItem('chat_greet_on')==='1')await postMessage(localStorage.getItem('chat_greet_text')||'こんにちは');
+ load();clearInterval(loadTimer);loadTimer=setInterval(load,3000);
+}
 async function load(){
  if(!roomId)return;
- const r=await fetch(SB_URL+'/rest/v1/chat_messages?select=name,body&room_id=eq.'+roomId+'&order=created_at.asc&limit=100',{headers:H});
- const data=await r.json();const log=document.getElementById('log');
- log.innerHTML=data.map(m=>`<div class="msg ${m.name===myId?'me':''}">${esc(m.body)}</div>`).join('')||'<div style="color:#94a3b8;text-align:center">マッチしました。話しかけてみよう</div>';
- log.scrollTop=log.scrollHeight;
+ try{
+  const r=await fetch(SB_URL+'/rest/v1/chat_messages?select=name,body&room_id=eq.'+roomId+'&order=created_at.asc&limit=100',{headers:H});
+  const data=await r.json();if(!Array.isArray(data))return;
+  const log=$('log');const nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<80;
+  log.innerHTML=data.length?data.map(m=>m.name==='__system__'?'<div class="sys">'+esc(m.body)+'</div>':'<div class="msg '+(m.name===myId?'me':'')+'">'+esc(m.body)+'</div>').join(''):'<div class="sys">マッチしました。話しかけてみよう</div>';
+  if(data.some(m=>m.name==='__system__')&&!partnerLeft){partnerLeft=true;$('body').disabled=true;$('sendBtn').disabled=true;$('body').placeholder='相手が退出しました。「次の人へ」を押してください';}
+  if(nearBottom)log.scrollTop=log.scrollHeight;
+ }catch(e){}
 }
-document.getElementById('leaveBtn').onclick=()=>{roomId=null;show('lobby');};document.getElementById('f').onsubmit=async e=>{
- e.preventDefault();const body=document.getElementById('body').value.trim();if(!body)return;
- document.getElementById('body').value='';
- await fetch(SB_URL+'/rest/v1/chat_messages',{method:'POST',headers:H,body:JSON.stringify({name:myId,body,room_id:roomId})});
- load();
-};
+async function leaveRoom(){if(roomId&&!partnerLeft)await postMessage('相手が退出しました','__system__').catch(()=>{});stopTimers();roomId=null;partnerId=null;}
+$('leaveBtn').onclick=async()=>{await leaveRoom();show('lobby');};
+$('nextBtn').onclick=async()=>{await leaveRoom();startMatch();};
+$('blockBtn').onclick=async()=>{if(partnerId&&!blocked.includes(partnerId)){blocked.push(partnerId);localStorage.setItem('chat_blocked',JSON.stringify(blocked));}await leaveRoom();startMatch();};
+$('f').onsubmit=async e=>{e.preventDefault();const body=$('body').value.trim();if(!body||partnerLeft)return;$('body').value='';await postMessage(body);load();};
 </script></body></html>
