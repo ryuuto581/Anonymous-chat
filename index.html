@@ -73,7 +73,7 @@ async function updateOnline(){try{const r=await fetch(SB_URL+'/rest/v1/chat_queu
 updateOnline();setInterval(updateOnline,5000);
 $('greetOn').checked=localStorage.getItem('chat_greet_on')==='1';
 $('greetText').value=localStorage.getItem('chat_greet_text')||'こんにちは';
-$('settingsBtn').onclick=()=>show('settings');
+$('termsBtn').onclick=()=>alert('ひまちゃ利用規約\n出会い目的・個人情報交換・迷惑行為は禁止');$('settingsBtn').onclick=()=>show('settings');
 $('settingsSave').onclick=()=>{localStorage.setItem('chat_greet_on',$('greetOn').checked?'1':'0');localStorage.setItem('chat_greet_text',$('greetText').value.trim()||'こんにちは');show('lobby');};
 async function postMessage(body,name){if(!roomId)return;await fetch(SB_URL+'/rest/v1/chat_messages',{method:'POST',headers:H,body:JSON.stringify({name:name||myId,body,room_id:roomId})});}
 function stopTimers(){clearInterval(pollTimer);clearInterval(loadTimer);pollTimer=loadTimer=null;}
