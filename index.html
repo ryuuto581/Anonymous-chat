@@ -151,6 +151,26 @@ let blocked=[];try{blocked=JSON.parse(localStorage.getItem('chat_blocked')||'[]'
 blocked=(Array.isArray(blocked)?blocked:[]).map(x=>typeof x==='string'?{id:x,at:null}:x).filter(x=>x&&x.id);
 const blockedIds=()=>blocked.map(x=>x.id);
 const saveBlocked=()=>localStorage.setItem('chat_blocked',JSON.stringify(blocked));
+
+let soundOn=localStorage.getItem('chat_sound')!=='0';
+let audioCtx=null,lastPartnerCount=null;
+function playTone(freqs){
+ if(!soundOn)return;
+ try{
+  audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  freqs.forEach((f,i)=>{
+   const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+   o.type='sine';o.frequency.value=f;
+   const t=audioCtx.currentTime+i*0.13;
+   g.gain.setValueAtTime(0.0001,t);
+   g.gain.exponentialRampToValueAtTime(0.16,t+0.02);
+   g.gain.exponentialRampToValueAtTime(0.0001,t+0.22);
+   o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+0.25);
+  });
+ }catch(e){}
+}
+function renderSoundBtn(){$('soundBtn').textContent=soundOn?'通知音ON':'通知音OFF';}
 let roomId=null,partnerId=null,pollTimer=null,loadTimer=null,waitStart=0,partnerLeft=false;
 let selectedRoom=localStorage.getItem('chat_room')==='nigame'?'nigame':'amame';
 const ROOMS={
@@ -171,7 +191,7 @@ setRoom(selectedRoom);
 updateOnline();setInterval(updateOnline,5000);
 $('greetOn').checked=localStorage.getItem('chat_greet_on')==='1';
 $('greetText').value=localStorage.getItem('chat_greet_text')||'こんにちは';
-$('themeBtn').onclick=()=>{document.body.style.background=document.body.style.background?'':'#111827';};$('homeBtn').onclick=()=>alert('ブラウザの共有ボタンから「ホーム画面に追加」を選んでね');$('soundBtn').onclick=e=>{e.target.textContent=e.target.textContent.includes('ON')?'通知音OFF':'通知音ON';};$('shareBtn').onclick=()=>window.open('https://x.com/intent/post?text='+encodeURIComponent('ひまちゃ 近日公開 https://st-0701.github.io/Anonymous-chat/'));$('termsBtn').onclick=()=>alert('ひまちゃ利用規約\n甘め：穏やかに雑談したい人向け。きつい言葉や下ネタ、連絡先の交換は送れません。\n苦め：ゆるめのルールで話題は自由寄り。本音で話したい人向けです。\nどちらも相手を傷つけることや個人情報の交換はなしでお願いします。');$('settingsBtn').onclick=()=>show('settings');
+$('themeBtn').onclick=()=>{document.body.style.background=document.body.style.background?'':'#111827';};$('homeBtn').onclick=()=>alert('ブラウザの共有ボタンから「ホーム画面に追加」を選んでね');renderSoundBtn();$('soundBtn').onclick=()=>{soundOn=!soundOn;localStorage.setItem('chat_sound',soundOn?'1':'0');renderSoundBtn();if(soundOn)playTone([880,1174]);};$('shareBtn').onclick=()=>window.open('https://x.com/intent/post?text='+encodeURIComponent('ひまちゃ 近日公開 https://st-0701.github.io/Anonymous-chat/'));$('termsBtn').onclick=()=>alert('ひまちゃ利用規約\n甘め：穏やかに雑談したい人向け。きつい言葉や下ネタ、連絡先の交換は送れません。\n苦め：ゆるめのルールで話題は自由寄り。本音で話したい人向けです。\nどちらも相手を傷つけることや個人情報の交換はなしでお願いします。');$('settingsBtn').onclick=()=>show('settings');
 $('settingsSave').onclick=()=>{localStorage.setItem('chat_greet_on',$('greetOn').checked?'1':'0');localStorage.setItem('chat_greet_text',$('greetText').value.trim()||'こんにちは');show('lobby');};
 
 function getProfile(){try{return JSON.parse(localStorage.getItem('chat_profile')||'{}')}catch(e){return{}}}
@@ -249,7 +269,7 @@ $('matchBtn').onclick=()=>{
 };
 $('cancelBtn').onclick=async()=>{stopTimers();await fetch(SB_URL+'/rest/v1/chat_queue?user_id=in.('+[myId,myId+'::amame',myId+'::nigame'].map(encodeURIComponent).join(',')+')',{method:'DELETE',headers:H}).catch(()=>{});show('lobby');};
 async function startChat(){
- partnerLeft=false;show('chat');$('stampPicker').classList.add('hidden');$('leftOverlay').classList.add('hidden');$('body').disabled=false;$('sendBtn').disabled=false;$('body').placeholder='メッセージを入力';
+ partnerLeft=false;lastPartnerCount=null;show('chat');playTone([659,880,1174]);$('stampPicker').classList.add('hidden');$('leftOverlay').classList.add('hidden');$('body').disabled=false;$('sendBtn').disabled=false;$('body').placeholder='メッセージを入力';
  $('log').innerHTML='<div class="sys">'+ROOMS[selectedRoom].label+'でマッチしました。話しかけてみよう</div>';
  const _pr=getProfile();if(_pr.nick)await postMessage('__profile__'+JSON.stringify(_pr));
  if(localStorage.getItem('chat_greet_on')==='1')await postMessage(localStorage.getItem('chat_greet_text')||'こんにちは');
@@ -277,6 +297,9 @@ async function load(){
    return '<div class="msgRow"><div class="avatar">'+pInitial+'</div><div class="msgCol"><div class="nameLabel">'+pName+'</div>'+bubble+'</div></div>';
   }).join(''):'<div class="sys">'+ROOMS[selectedRoom].label+'でマッチしました。話しかけてみよう</div>';
   if(data.some(m=>m.name==='__system__')&&!partnerLeft){partnerLeft=true;$('body').disabled=true;$('sendBtn').disabled=true;$('body').placeholder='相手が退出しました';$('stampPicker').classList.add('hidden');$('leftOverlay').classList.remove('hidden');}
+  const pc=data.filter(m=>m.name!==myId&&m.name!=='__system__'&&!m.body.startsWith('__profile__')).length;
+  if(lastPartnerCount!==null&&pc>lastPartnerCount&&(document.hidden||document.activeElement!==$('body')))playTone([880,1174]);
+  lastPartnerCount=pc;
   if(nearBottom)log.scrollTop=log.scrollHeight;
  }catch(e){}
 }
